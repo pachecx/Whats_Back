@@ -173,9 +173,36 @@ app.post("/ia", async (req, res) => {
     );
 
     const dataGroq = await respostaGroq.json();
-    res.json({ texto: dataGroq?.choices?.[0]?.message?.content?.trim() });
+
+    console.log("Status HTTP Groq:", respostaGroq.status);
+
+    if (!respostaGroq.ok) {
+      console.error("Erro na API Groq:", dataGroq.error);
+
+      return res.status(502).json({
+        erro: "Erro no serviço de inteligência artificial.",
+      });
+    }
+
+    const textoGerado = dataGroq?.choices?.[0]?.message?.content?.trim();
+
+    if (!textoGerado) {
+      console.error("Groq não retornou texto.");
+
+      return res.status(502).json({
+        erro: "A inteligência artificial não retornou um texto.",
+      });
+    }
+
+    return res.json({
+      texto: textoGerado,
+    });
   } catch (erro) {
-    res.status(500).json({ erro: "Erro interno no servidor." });
+    console.error("Erro na rota /ia:", erro);
+
+    return res.status(500).json({
+      erro: "Erro interno no servidor.",
+    });
   }
 });
 
