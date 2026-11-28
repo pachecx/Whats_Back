@@ -11,7 +11,12 @@ const LIMITE_DIARIO = 50;
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_ANON_KEY;
-const supabase = createClient(supabaseUrl, supabaseKey);
+const supabase = createClient(supabaseUrl, supabaseKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+  },
+});
 
 /* ====================================================================
    ROTA DO WEBHOOK DO STRIPE (TEM QUE VIR ANTES DO EXPRESS.JSON)
