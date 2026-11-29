@@ -333,23 +333,10 @@ app.post("/checkout", async (req, res) => {
 });
 
 /* ---------------- ROTA STATUS (ALIMENTA O PAINEL REACT) ---------------- */
-app.get("/status", async (req, res) => {
+app.get("/status", autenticarGoogle, async (req, res) => {
   try {
-    // 1. Valida o Token do usuário
-    const authHeader = req.headers["authorization"];
-    const token = authHeader ? authHeader.split("Bearer ")[1] : null;
-
-    if (!token) return res.status(401).json({ erro: "Acesso negado." });
-
-    const googleVerify = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
-    );
-    const googleData = await googleVerify.json();
-
-    if (googleData.error)
-      return res.status(401).json({ erro: "Sessão expirada." });
-
-    const userId = googleData.email;
+    // 1. Obtém o usuário validado pelo middleware
+    const userId = req.usuario.email;
     const hojeStr = new Date().toISOString().split("T")[0];
 
     // 2. Busca os dados no Supabase
@@ -360,29 +347,37 @@ app.get("/status", async (req, res) => {
       .single();
 
     if (erroConsulta && erroConsulta.code !== "PGRST116") {
-      return res.status(500).json({ erro: "Erro ao consultar banco." });
+      return res.status(500).json({
+        erro: "Erro ao consultar banco.",
+      });
     }
 
-    // 3. Regras de negócio para a interface
+    // 3. Verifica se o usuário possui registro
     if (!registo) {
-      // Se não achou registro, o usuário é novo e tem 0 usos
-      return res.json({ isPro: false, mensagensUsadas: 0 });
+      return res.json({
+        isPro: false,
+        mensagensUsadas: 0,
+      });
     }
 
-    // Se o dia virou no calendário, o usuário tem 0 usos hoje (mesmo que o banco ainda tenha o número de ontem)
+    // 4. Verifica o consumo de mensagens no dia atual
     let usoHoje = registo.contador;
+
     if (registo.ultima_data !== hojeStr) {
       usoHoje = 0;
     }
 
-    // 4. Devolve o pacote perfeito para o React
-    res.json({
+    // 5. Retorna os dados para o React
+    return res.json({
       isPro: registo.is_pro || false,
       mensagensUsadas: usoHoje,
     });
   } catch (erro) {
     console.error("Erro na rota de status:", erro);
-    res.status(500).json({ erro: "Erro interno do servidor." });
+
+    return res.status(500).json({
+      erro: "Erro interno do servidor.",
+    });
   }
 });
 
