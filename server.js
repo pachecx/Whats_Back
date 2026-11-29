@@ -18,6 +18,95 @@ const supabase = createClient(supabaseUrl, supabaseKey, {
   },
 });
 
+async function autenticarGoogle(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization || "";
+    const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+
+    if (!match) {
+      return res.status(401).json({
+        erro: "Acesso negado.",
+      });
+    }
+
+    const token = match[1];
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+
+    if (!clientId) {
+      console.error("GOOGLE_CLIENT_ID não configurado.");
+
+      return res.status(500).json({
+        erro: "Erro interno do servidor.",
+      });
+    }
+
+    const googleVerify = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
+      {
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+
+    if (googleVerify.status === 429 || googleVerify.status >= 500) {
+      return res.status(503).json({
+        erro: "Serviço de autenticação indisponível.",
+      });
+    }
+
+    const googleData = await googleVerify.json();
+
+    // Verifica se o token é válido
+    if (!googleVerify.ok || googleData.error) {
+      return res.status(401).json({
+        erro: "Sessão inválida ou expirada.",
+      });
+    }
+
+    // Verifica se o token pertence à aplicação
+    if (googleData.aud !== clientId || googleData.azp !== clientId) {
+      return res.status(401).json({
+        erro: "Token não autorizado.",
+      });
+    }
+
+    // Verifica a expiração
+    const expiresIn = Number(googleData.expires_in);
+
+    if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
+      return res.status(401).json({
+        erro: "Sessão expirada.",
+      });
+    }
+
+    // Verifica a identidade do usuário
+    if (
+      typeof googleData.email !== "string" ||
+      !googleData.email.trim() ||
+      typeof googleData.sub !== "string" ||
+      !googleData.sub.trim() ||
+      String(googleData.email_verified) !== "true"
+    ) {
+      return res.status(401).json({
+        erro: "Identidade não verificada.",
+      });
+    }
+
+    // Disponibiliza o usuário para as rotas
+    req.usuario = {
+      email: googleData.email,
+      sub: googleData.sub,
+    };
+
+    return next();
+  } catch (error) {
+    console.error("Falha na autenticação:", error.name);
+
+    return res.status(503).json({
+      erro: "Não foi possível validar sua sessão.",
+    });
+  }
+}
+
 /* ====================================================================
    ROTA DO WEBHOOK DO STRIPE (TEM QUE VIR ANTES DO EXPRESS.JSON)
 ==================================================================== */
@@ -86,35 +175,23 @@ app.get("/", (req, res) => {
 });
 
 /* ---------------- ROTA IA (CORAÇÃO DA APLICAÇÃO) ---------------- */
-app.post("/ia", async (req, res) => {
+app.post("/ia", autenticarGoogle, async (req, res) => {
   try {
-    const authHeader = req.headers["authorization"];
-    const token = authHeader ? authHeader.split("Bearer ")[1] : null;
+    // const authHeader = req.headers["authorization"];
+    // const token = authHeader ? authHeader.split("Bearer ")[1] : null;
 
-    if (!token) return res.status(401).json({ erro: "Acesso negado." });
+    // if (!token) return res.status(401).json({ erro: "Acesso negado." });
 
-    const googleVerify = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
-    );
-    const googleData = await googleVerify.json();
-console.log("Diagnóstico OAuth:", {
-  status: googleVerify.status,
-  aud: googleData.aud,
-  audience: googleData.audience,
-  azp: googleData.azp,
-  issued_to: googleData.issued_to,
-  expires_in: googleData.expires_in,
-  email_verified: googleData.email_verified,
-  verified_email: googleData.verified_email,
-  possuiEmail: !!googleData.email,
-  possuiSub: !!googleData.sub,
-  possuiUserId: !!googleData.user_id,
-  scope: googleData.scope,
-});
-    if (googleData.error)
-      return res.status(401).json({ erro: "Sessão expirada." });
+    // const googleVerify = await fetch(
+    //   `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
+    // );
+    // const googleData = await googleVerify.json();
 
-    const userId = googleData.email;
+    // if (googleData.error)
+    //   return res.status(401).json({ erro: "Sessão expirada." });
+
+    // const userId = googleData.email;
+    const userId = req.usuario.email;
     const hojeStr = new Date().toISOString().split("T")[0];
 
     let { data: registo, error: erroConsulta } = await supabase
