@@ -97,7 +97,20 @@ app.post("/ia", async (req, res) => {
       `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
     );
     const googleData = await googleVerify.json();
-
+console.log("Diagnóstico OAuth:", {
+  status: googleVerify.status,
+  aud: googleData.aud,
+  audience: googleData.audience,
+  azp: googleData.azp,
+  issued_to: googleData.issued_to,
+  expires_in: googleData.expires_in,
+  email_verified: googleData.email_verified,
+  verified_email: googleData.verified_email,
+  possuiEmail: !!googleData.email,
+  possuiSub: !!googleData.sub,
+  possuiUserId: !!googleData.user_id,
+  scope: googleData.scope,
+});
     if (googleData.error)
       return res.status(401).json({ erro: "Sessão expirada." });
 
