@@ -302,33 +302,35 @@ app.post("/ia", autenticarGoogle, async (req, res) => {
 });
 
 /* ---------------- ROTA CHECKOUT ---------------- */
-app.post("/checkout", async (req, res) => {
+
+app.post("/checkout", autenticarGoogle, async (req, res) => {
   try {
-    const authHeader = req.headers["authorization"];
-    const token = authHeader ? authHeader.split("Bearer ")[1] : null;
+    // 1. Obtém o e-mail do usuário autenticado
+    const userId = req.usuario.email;
 
-    if (!token) return res.status(401).json({ erro: "Acesso negado." });
-
-    const googleVerify = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
-    );
-    const googleData = await googleVerify.json();
-
-    if (googleData.error)
-      return res.status(401).json({ erro: "Sessão expirada." });
-
+    // 2. Cria a sessão de pagamento no Stripe
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ["card"],
-      line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
+      line_items: [
+        {
+          price: process.env.STRIPE_PRICE_ID,
+          quantity: 1,
+        },
+      ],
       mode: "subscription",
-      customer_email: googleData.email,
+      customer_email: userId,
       success_url: "https://web.whatsapp.com/",
       cancel_url: "https://web.whatsapp.com/",
     });
 
-    res.json({ url: session.url });
+    // 3. Retorna o endereço do checkout
+    return res.json({ url: session.url });
   } catch (erro) {
-    res.status(500).json({ erro: "Erro ao gerar checkout." });
+    console.error("Erro ao gerar checkout:", erro.message);
+
+    return res.status(500).json({
+      erro: "Erro ao gerar checkout.",
+    });
   }
 });
 
