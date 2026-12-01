@@ -192,10 +192,12 @@ app.post("/ia", autenticarGoogle, async (req, res) => {
       return res.status(400).json({ erro: "Texto muito longo." });
     }
 
-    if (prompt.trim().length > 50) {
+    const promptsPermitidos = ["formal", "amigavel", "corrigir"];
+
+    if (!promptsPermitidos.includes(prompt.trim())) {
       return res.status(400).json({ erro: "Tom solicitado inválido." });
     }
-
+    
     const textoLimpo = texto.trim();
     const promptLimpo = prompt.trim();
     const userId = req.usuario.email;
