@@ -177,20 +177,27 @@ app.get("/", (req, res) => {
 /* ---------------- ROTA IA (CORAÇÃO DA APLICAÇÃO) ---------------- */
 app.post("/ia", autenticarGoogle, async (req, res) => {
   try {
-    // const authHeader = req.headers["authorization"];
-    // const token = authHeader ? authHeader.split("Bearer ")[1] : null;
+    const { texto, prompt } = req.body || {};
 
-    // if (!token) return res.status(401).json({ erro: "Acesso negado." });
+    if (
+      typeof texto !== "string" ||
+      typeof prompt !== "string" ||
+      !texto.trim() ||
+      !prompt.trim()
+    ) {
+      return res.status(400).json({ erro: "Dados inválidos ou incompletos." });
+    }
 
-    // const googleVerify = await fetch(
-    //   `https://oauth2.googleapis.com/tokeninfo?access_token=${token}`,
-    // );
-    // const googleData = await googleVerify.json();
+    if (texto.trim().length > 4000) {
+      return res.status(400).json({ erro: "Texto muito longo." });
+    }
 
-    // if (googleData.error)
-    //   return res.status(401).json({ erro: "Sessão expirada." });
+    if (prompt.trim().length > 50) {
+      return res.status(400).json({ erro: "Tom solicitado inválido." });
+    }
 
-    // const userId = googleData.email;
+    const textoLimpo = texto.trim();
+    const promptLimpo = prompt.trim();
     const userId = req.usuario.email;
     const hojeStr = new Date().toISOString().split("T")[0];
 
@@ -231,12 +238,6 @@ app.post("/ia", autenticarGoogle, async (req, res) => {
       }
     }
 
-    const { texto, prompt } = req.body;
-    if (!texto || !prompt)
-      return res.status(400).json({ erro: "Faltam dados." });
-    if (texto.length > 4000)
-      return res.status(400).json({ erro: "Texto muito longo." });
-
     const respostaGroq = await fetch(
       "https://api.groq.com/openai/v1/chat/completions",
       {
@@ -260,7 +261,7 @@ app.post("/ia", autenticarGoogle, async (req, res) => {
             },
             {
               role: "user",
-              content: `Reescreva a mensagem abaixo adotando um tom [${prompt}].\n\nMensagem original: "${texto}"`,
+              content: `Reescreva a mensagem abaixo adotando um tom [${promptLimpo}].\n\nMensagem original: "${textoLimpo}"`,
             },
           ],
         }),
