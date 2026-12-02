@@ -355,17 +355,33 @@ app.get("/status", autenticarGoogle, async (req, res) => {
     const hojeStr = new Date().toISOString().split("T")[0];
 
     // 2. Busca os dados no Supabase
-    let { data: registo, error: erroConsulta } = await supabase
-      .from("controle_uso")
-      .select("*")
-      .eq("email", userId)
-      .single();
+   const { data: resultadoUso, error: erroUso } = await supabase.rpc(
+  "registrar_uso_diario",
+  {
+    p_email: userId,
+    p_data: hojeStr,
+    p_limite: LIMITE_DIARIO,
+  }
+);
 
-    if (erroConsulta && erroConsulta.code !== "PGRST116") {
-      return res.status(500).json({
-        erro: "Erro ao consultar banco.",
-      });
-    }
+if (erroUso) {
+  console.error("Erro ao registrar uso diário:", erroUso);
+  return res.status(500).json({ erro: "Erro ao verificar limite de uso." });
+}
+
+const uso = resultadoUso?.[0];
+
+if (!uso) {
+  console.error("Função de uso diário não retornou resultado.");
+  return res.status(500).json({ erro: "Erro ao verificar limite de uso." });
+}
+
+if (!uso.permitido) {
+  return res.status(429).json({
+    erro: "Limite diário atingido.",
+    precisa_upgrade: true,
+  });
+}
 
     // 3. Verifica se o usuário possui registro
     if (!registo) {
