@@ -191,12 +191,24 @@ app.post("/ia", autenticarGoogle, async (req, res) => {
     if (texto.trim().length > 4000) {
       return res.status(400).json({ erro: "Texto muito longo." });
     }
-console.log("PROMPT RECEBIDO:", JSON.stringify(prompt));
     const promptsPermitidos = ["formal", "amigavel", "corrigir"];
 
     if (!promptsPermitidos.includes(prompt.trim())) {
       return res.status(400).json({ erro: "Tom solicitado inválido." });
     }
+
+    const instrucoes = {
+      formal:
+        "Reescreva o texto em português, tornando-o formal, profissional, claro e educado. Retorne apenas o texto final, sem aspas ou introduções, em um único parágrafo.",
+
+      amigavel:
+        "Reescreva o texto em português, tornando-o amigável, caloroso e empático, mantendo o sentido original. Retorne apenas o texto final, sem aspas ou introduções, em um único parágrafo.",
+
+      corrigir:
+        "Corrija apenas os erros gramaticais e de digitação, mantendo as mesmas palavras e o mesmo tom. Retorne apenas o texto corrigido, sem aspas ou introduções, em um único parágrafo.",
+    };
+
+    const instrucaoSelecionada = instrucoes[promptLimpo];
 
     const textoLimpo = texto.trim();
     const promptLimpo = prompt.trim();
@@ -262,8 +274,7 @@ console.log("PROMPT RECEBIDO:", JSON.stringify(prompt));
               4. Retorne EXATAMENTE E APENAS a mensagem final reescrita, sem aspas em volta.`,
             },
             {
-              role: "user",
-              content: `Reescreva a mensagem abaixo adotando um tom [${promptLimpo}].\n\nMensagem original: "${textoLimpo}"`,
+              content: `${instrucaoSelecionada}\n\nMensagem original: "${textoLimpo}"`,
             },
           ],
         }),
